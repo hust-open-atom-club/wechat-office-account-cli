@@ -1,10 +1,71 @@
 package publish
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	internalpublish "github.com/mudongliang/weoa-cli/internal/publish"
+	"github.com/mudongliang/weoa-cli/internal/storage"
 )
+
+func TestListLocalEmptyOutput(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		seed     bool
+		want     string
+		dontWant string
+	}{
+		{
+			name:     "empty cache",
+			args:     []string{},
+			want:     "No local articles. If you have not synced yet, run 'weoa-cli publish sync'.",
+			dontWant: "No matching articles",
+		},
+		{
+			name:     "populated cache without a match",
+			args:     []string{"--search", "missing"},
+			seed:     true,
+			want:     `No matching articles for "missing".`,
+			dontWant: "weoa-cli publish sync",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			if tc.seed {
+				store, err := storage.New()
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, insertErr := store.InsertArticle(internalpublish.Article{
+					AppMsgID: 1, Title: "Existing article", URL: "https://example.com/article",
+				})
+				closeErr := store.Close()
+				if insertErr != nil {
+					t.Fatal(insertErr)
+				}
+				if closeErr != nil {
+					t.Fatal(closeErr)
+				}
+			}
+
+			cmd := NewListCmd()
+			var output bytes.Buffer
+			cmd.SetOut(&output)
+			cmd.SetArgs(tc.args)
+			if err := cmd.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			got := output.String()
+			if !strings.Contains(got, tc.want) || strings.Contains(got, tc.dontWant) {
+				t.Fatalf("output = %q, want %q and no %q", got, tc.want, tc.dontWant)
+			}
+		})
+	}
+}
 
 func TestFilterDeletedArticles(t *testing.T) {
 	articles := []internalpublish.Article{

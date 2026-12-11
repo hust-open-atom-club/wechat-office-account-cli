@@ -2,6 +2,7 @@ package publish
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -47,7 +48,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		}
 		return listFromAPI()
 	}
-	return listFromDatabase()
+	return listFromDatabase(cmd.OutOrStdout())
 }
 
 func listFromAPI() error {
@@ -73,7 +74,7 @@ func listFromAPI() error {
 	}
 	articles := filterDeletedArticles(result.Articles)
 
-	printTable(articles)
+	printTable(os.Stdout, articles)
 	fmt.Print(formatRemoteListSummary(len(result.Articles), countDeletedArticles(result.Articles), len(articles)))
 	return nil
 }
@@ -89,12 +90,12 @@ func listAllFromAPI(svc *publish.Service) error {
 	articles = filterDeletedArticles(articles)
 	fmt.Fprintf(os.Stderr, " done.\n\n")
 
-	printTable(articles)
+	printTable(os.Stdout, articles)
 	fmt.Print(formatRemoteListSummary(detectedCount, deletedCount, len(articles)))
 	return nil
 }
 
-func listFromDatabase() error {
+func listFromDatabase(out io.Writer) error {
 	store, err := storage.New()
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
@@ -116,24 +117,33 @@ func listFromDatabase() error {
 		return fmt.Errorf("query database: %w", err)
 	}
 
-	printTable(articles)
+	if len(articles) == 0 {
+		if listSearch != "" {
+			fmt.Fprintf(out, "No matching articles for %q.\n", listSearch)
+		} else {
+			fmt.Fprintln(out, "No local articles. If you have not synced yet, run 'weoa-cli publish sync'.")
+		}
+		return nil
+	}
+
+	printTable(out, articles)
 	if listSearch != "" {
 		total, countErr := store.SearchActiveArticleCount(listSearch)
 		if countErr != nil {
 			return fmt.Errorf("count search results: %w", countErr)
 		}
 		if !listAll && limit > 0 && len(articles) < total {
-			fmt.Printf("\nShowing %d of %d matched articles for %q\n", len(articles), total, listSearch)
+			fmt.Fprintf(out, "\nShowing %d of %d matched articles for %q\n", len(articles), total, listSearch)
 		} else {
-			fmt.Printf("\nMatched %d articles for %q\n", total, listSearch)
+			fmt.Fprintf(out, "\nMatched %d articles for %q\n", total, listSearch)
 		}
 		return nil
 	}
 	total, _ := store.ActiveArticleCount()
 	if !listAll && limit > 0 && len(articles) < total {
-		fmt.Printf("\nShowing %d of %d articles (use --all for full list)\n", len(articles), total)
+		fmt.Fprintf(out, "\nShowing %d of %d articles (use --all for full list)\n", len(articles), total)
 	} else {
-		fmt.Printf("\nTotal: %d articles\n", len(articles))
+		fmt.Fprintf(out, "\nTotal: %d articles\n", len(articles))
 	}
 	return nil
 }
@@ -152,9 +162,9 @@ func filterDeletedArticles(articles []publish.Article) []publish.Article {
 	return active
 }
 
-func printTable(articles []publish.Article) {
-	fmt.Printf("%-12s  %s\n", "TIME", "TITLE")
-	fmt.Println("──────────────────────────────────────────────────")
+func printTable(out io.Writer, articles []publish.Article) {
+	fmt.Fprintf(out, "%-12s  %s\n", "TIME", "TITLE")
+	fmt.Fprintln(out, "──────────────────────────────────────────────────")
 
 	for _, a := range articles {
 		t := formatPublishDate(a.PublishTime)
@@ -162,9 +172,9 @@ func printTable(articles []publish.Article) {
 		if a.IsDeleted {
 			status = " [DELETED]"
 		}
-		fmt.Printf("%-12s  %s%s\n", t, a.Title, status)
+		fmt.Fprintf(out, "%-12s  %s%s\n", t, a.Title, status)
 		if a.URL != "" {
-			fmt.Printf("%-12s  %s\n", "", a.URL)
+			fmt.Fprintf(out, "%-12s  %s\n", "", a.URL)
 		}
 	}
 }

@@ -9,12 +9,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var whoamiCmd = &cobra.Command{
-	Use:   "whoami",
-	Short: "Show current logged-in account info",
-	Long:  `Fetches the WeChat Official Account settings page and displays detailed account profile information.`,
-	Args:  cobra.NoArgs,
-	RunE:  runWhoami,
+// NewWhoamiCmd creates the "whoami" subcommand.
+func NewWhoamiCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "whoami",
+		Short: "Show current logged-in account info",
+		Long:  `Fetches the WeChat Official Account settings page and displays detailed account profile information.`,
+		Args:  cobra.NoArgs,
+		RunE:  runWhoami,
+	}
 }
 
 func runWhoami(cmd *cobra.Command, args []string) error {

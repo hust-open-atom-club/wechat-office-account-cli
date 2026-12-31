@@ -78,9 +78,7 @@ func TestLoadExportArticlesDefaultsToAllActive(t *testing.T) {
 	restoreExportState := stubExportStore(t, store)
 	defer restoreExportState()
 
-	exportLimit = 0
-	exportSearch = ""
-	articles, err := loadExportArticles()
+	articles, err := loadExportArticles(&exportOptions{})
 	if err != nil {
 		t.Fatalf("loadExportArticles: %v", err)
 	}
@@ -98,9 +96,7 @@ func TestLoadExportArticlesSearchesWithLimit(t *testing.T) {
 	restoreExportState := stubExportStore(t, store)
 	defer restoreExportState()
 
-	exportLimit = 5
-	exportSearch = "kernel"
-	articles, err := loadExportArticles()
+	articles, err := loadExportArticles(&exportOptions{limit: 5, search: "kernel"})
 	if err != nil {
 		t.Fatalf("loadExportArticles: %v", err)
 	}
@@ -115,19 +111,15 @@ func TestLoadExportArticlesSearchesWithLimit(t *testing.T) {
 
 func TestLoadExportArticlesWrapsOpenError(t *testing.T) {
 	restoreNewExportStore := newExportStore
-	restoreLimit := exportLimit
-	restoreSearch := exportSearch
 	defer func() {
 		newExportStore = restoreNewExportStore
-		exportLimit = restoreLimit
-		exportSearch = restoreSearch
 	}()
 
 	newExportStore = func() (exportStore, error) {
 		return nil, fmt.Errorf("boom")
 	}
 
-	_, err := loadExportArticles()
+	_, err := loadExportArticles(&exportOptions{})
 	if err == nil || !strings.Contains(err.Error(), "open database: boom") {
 		t.Fatalf("err = %v", err)
 	}
@@ -214,15 +206,11 @@ func stubExportStore(t *testing.T, store *fakeExportStore) func() {
 	t.Helper()
 
 	restoreNewExportStore := newExportStore
-	restoreLimit := exportLimit
-	restoreSearch := exportSearch
 	newExportStore = func() (exportStore, error) {
 		return store, nil
 	}
 
 	return func() {
 		newExportStore = restoreNewExportStore
-		exportLimit = restoreLimit
-		exportSearch = restoreSearch
 	}
 }

@@ -13,15 +13,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	listLimit  int
-	listAll    bool
-	listRemote bool
-	listSearch string
-)
+type listOptions struct {
+	limit  int
+	all    bool
+	remote bool
+	search string
+}
 
 // NewListCmd creates the "publish list" subcommand.
 func NewListCmd() *cobra.Command {
+	var opts listOptions
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List published articles",
@@ -30,28 +31,28 @@ func NewListCmd() *cobra.Command {
 By default, reads from the local database.
 Use --remote to fetch from the WeChat backend.`,
 		Args: cobra.NoArgs,
-		RunE: runList,
+		RunE: opts.runList,
 	}
 
-	cmd.Flags().IntVarP(&listLimit, "limit", "n", 20, "Number of articles to show")
-	cmd.Flags().BoolVarP(&listAll, "all", "a", false, "Show all published articles")
-	cmd.Flags().BoolVar(&listRemote, "remote", false, "Fetch articles from the WeChat backend")
-	cmd.Flags().StringVar(&listSearch, "search", "", "Search local articles by title, digest, or URL")
+	cmd.Flags().IntVarP(&opts.limit, "limit", "n", 20, "Number of articles to show")
+	cmd.Flags().BoolVarP(&opts.all, "all", "a", false, "Show all published articles")
+	cmd.Flags().BoolVar(&opts.remote, "remote", false, "Fetch articles from the WeChat backend")
+	cmd.Flags().StringVar(&opts.search, "search", "", "Search local articles by title, digest, or URL")
 
 	return cmd
 }
 
-func runList(cmd *cobra.Command, args []string) error {
-	if listRemote {
-		if listSearch != "" {
+func (opts *listOptions) runList(cmd *cobra.Command, args []string) error {
+	if opts.remote {
+		if opts.search != "" {
 			return fmt.Errorf("--search is only supported for local database queries")
 		}
-		return listFromAPI()
+		return opts.listFromAPI()
 	}
-	return listFromDatabase(cmd.OutOrStdout())
+	return opts.listFromDatabase(cmd.OutOrStdout())
 }
 
-func listFromAPI() error {
+func (opts *listOptions) listFromAPI() error {
 	session, err := auth.Load()
 	if err != nil {
 		return fmt.Errorf("not logged in — run 'weoa-cli auth login' first")
@@ -64,11 +65,11 @@ func listFromAPI() error {
 
 	svc := publish.NewService(c)
 
-	if listAll {
+	if opts.all {
 		return listAllFromAPI(svc)
 	}
 
-	result, err := svc.List(0, listLimit)
+	result, err := svc.List(0, opts.limit)
 	if err != nil {
 		return fmt.Errorf("list articles: %w", err)
 	}
@@ -95,21 +96,21 @@ func listAllFromAPI(svc *publish.Service) error {
 	return nil
 }
 
-func listFromDatabase(out io.Writer) error {
+func (opts *listOptions) listFromDatabase(out io.Writer) error {
 	store, err := storage.New()
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
 	defer store.Close()
 
-	limit := listLimit
-	if listAll {
+	limit := opts.limit
+	if opts.all {
 		limit = 0
 	}
 
 	var articles []publish.Article
-	if listSearch != "" {
-		articles, err = store.SearchActiveArticles(listSearch, limit)
+	if opts.search != "" {
+		articles, err = store.SearchActiveArticles(opts.search, limit)
 	} else {
 		articles, err = store.ListActiveArticles(limit)
 	}
@@ -118,8 +119,8 @@ func listFromDatabase(out io.Writer) error {
 	}
 
 	if len(articles) == 0 {
-		if listSearch != "" {
-			fmt.Fprintf(out, "No matching articles for %q.\n", listSearch)
+		if opts.search != "" {
+			fmt.Fprintf(out, "No matching articles for %q.\n", opts.search)
 		} else {
 			fmt.Fprintln(out, "No local articles. If you have not synced yet, run 'weoa-cli publish sync'.")
 		}
@@ -127,20 +128,20 @@ func listFromDatabase(out io.Writer) error {
 	}
 
 	printTable(out, articles)
-	if listSearch != "" {
-		total, countErr := store.SearchActiveArticleCount(listSearch)
+	if opts.search != "" {
+		total, countErr := store.SearchActiveArticleCount(opts.search)
 		if countErr != nil {
 			return fmt.Errorf("count search results: %w", countErr)
 		}
-		if !listAll && limit > 0 && len(articles) < total {
-			fmt.Fprintf(out, "\nShowing %d of %d matched articles for %q\n", len(articles), total, listSearch)
+		if !opts.all && limit > 0 && len(articles) < total {
+			fmt.Fprintf(out, "\nShowing %d of %d matched articles for %q\n", len(articles), total, opts.search)
 		} else {
-			fmt.Fprintf(out, "\nMatched %d articles for %q\n", total, listSearch)
+			fmt.Fprintf(out, "\nMatched %d articles for %q\n", total, opts.search)
 		}
 		return nil
 	}
 	total, _ := store.ActiveArticleCount()
-	if !listAll && limit > 0 && len(articles) < total {
+	if !opts.all && limit > 0 && len(articles) < total {
 		fmt.Fprintf(out, "\nShowing %d of %d articles (use --all for full list)\n", len(articles), total)
 	} else {
 		fmt.Fprintf(out, "\nTotal: %d articles\n", len(articles))

@@ -14,10 +14,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	exportLimit  int
-	exportSearch string
-)
+type exportOptions struct {
+	limit  int
+	search string
+}
 
 type exportStore interface {
 	ListActiveArticles(limit int) ([]internalpublish.Article, error)
@@ -31,6 +31,7 @@ var newExportStore = func() (exportStore, error) {
 
 // NewExportCmd creates the "publish export" subcommand.
 func NewExportCmd() *cobra.Command {
+	var opts exportOptions
 	cmd := &cobra.Command{
 		Use:   "export",
 		Short: "Export published articles",
@@ -44,21 +45,21 @@ Run "weoa-cli publish sync" before exporting.`,
 		},
 	}
 
-	cmd.PersistentFlags().IntVarP(&exportLimit, "limit", "n", 0, "Number of articles to export (0 means all)")
-	cmd.PersistentFlags().StringVar(&exportSearch, "search", "", "Search local articles by title, digest, or URL before exporting")
-	cmd.AddCommand(newExportJSONCmd())
-	cmd.AddCommand(newExportCSVCmd())
-	cmd.AddCommand(newExportMarkdownCmd())
+	cmd.PersistentFlags().IntVarP(&opts.limit, "limit", "n", 0, "Number of articles to export (0 means all)")
+	cmd.PersistentFlags().StringVar(&opts.search, "search", "", "Search local articles by title, digest, or URL before exporting")
+	cmd.AddCommand(newExportJSONCmd(&opts))
+	cmd.AddCommand(newExportCSVCmd(&opts))
+	cmd.AddCommand(newExportMarkdownCmd(&opts))
 	return cmd
 }
 
-func newExportJSONCmd() *cobra.Command {
+func newExportJSONCmd(opts *exportOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "json",
 		Short: "Export articles as JSON",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			articles, err := loadExportArticles()
+			articles, err := loadExportArticles(opts)
 			if err != nil {
 				return err
 			}
@@ -67,13 +68,13 @@ func newExportJSONCmd() *cobra.Command {
 	}
 }
 
-func newExportCSVCmd() *cobra.Command {
+func newExportCSVCmd(opts *exportOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:   "csv",
 		Short: "Export articles as CSV",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			articles, err := loadExportArticles()
+			articles, err := loadExportArticles(opts)
 			if err != nil {
 				return err
 			}
@@ -82,14 +83,14 @@ func newExportCSVCmd() *cobra.Command {
 	}
 }
 
-func newExportMarkdownCmd() *cobra.Command {
+func newExportMarkdownCmd(opts *exportOptions) *cobra.Command {
 	return &cobra.Command{
 		Use:     "markdown",
 		Aliases: []string{"md"},
 		Short:   "Export articles as Markdown",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			articles, err := loadExportArticles()
+			articles, err := loadExportArticles(opts)
 			if err != nil {
 				return err
 			}
@@ -99,17 +100,17 @@ func newExportMarkdownCmd() *cobra.Command {
 	}
 }
 
-func loadExportArticles() ([]internalpublish.Article, error) {
+func loadExportArticles(opts *exportOptions) ([]internalpublish.Article, error) {
 	store, err := newExportStore()
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	defer store.Close()
 
-	if exportSearch != "" {
-		return store.SearchActiveArticles(exportSearch, exportLimit)
+	if opts.search != "" {
+		return store.SearchActiveArticles(opts.search, opts.limit)
 	}
-	return store.ListActiveArticles(exportLimit)
+	return store.ListActiveArticles(opts.limit)
 }
 
 type exportArticleJSON struct {

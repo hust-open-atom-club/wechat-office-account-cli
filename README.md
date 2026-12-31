@@ -81,6 +81,88 @@ weoa-cli publish list --remote -n 10
 weoa-cli publish list --remote --all
 ```
 
+## Shell 补全
+
+确保 `weoa-cli` 可从 `PATH` 调用。输入 `weoa-cli pub` 后按 Tab，可试补全 `publish`。可用的生成命令见 `weoa-cli completion --help`。生成和使用补全无需登录微信公众号。安装位置可能随系统、包管理器和 Shell 配置而异。
+
+### Bash
+
+当前会话启用
+
+```bash
+source <(weoa-cli completion bash)
+```
+
+如果已安装并加载 `bash-completion`，可将脚本保存到用户补全目录，供新 Bash 会话自动加载。
+
+```bash
+completion_dir="${BASH_COMPLETION_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions}"
+mkdir -p "$completion_dir"
+weoa-cli completion bash > "$completion_dir/weoa-cli"
+```
+
+### Zsh
+
+当前会话启用。如果已经初始化过 `compinit`，只需运行最后一行。
+
+```zsh
+autoload -Uz compinit
+compinit
+source <(weoa-cli completion zsh)
+```
+
+持久启用时，先把脚本保存为 `_weoa-cli`。
+
+```zsh
+mkdir -p "$HOME/.zfunc"
+weoa-cli completion zsh > "$HOME/.zfunc/_weoa-cli"
+```
+
+将下列配置写入 `~/.zshrc`，然后重新打开 Zsh。已有 `compinit` 时，把 `fpath` 那一行放在原有的 `compinit` 之前。
+
+```zsh
+fpath=("$HOME/.zfunc" $fpath)
+autoload -Uz compinit
+compinit
+```
+
+### fish
+
+当前会话启用
+
+```fish
+weoa-cli completion fish | source
+```
+
+持久启用时，将脚本保存到用户补全目录。如果设置了 `XDG_CONFIG_HOME`，把下面的 `~/.config` 换成对应目录。
+
+```fish
+mkdir -p ~/.config/fish/completions
+weoa-cli completion fish > ~/.config/fish/completions/weoa-cli.fish
+```
+
+### PowerShell
+
+当前会话启用
+
+```powershell
+weoa-cli completion powershell | Out-String | Invoke-Expression
+```
+
+持久启用时，先在当前 PowerShell 中确认 `$PROFILE` 文件存在。
+
+```powershell
+if (-not (Test-Path -LiteralPath $PROFILE)) {
+    New-Item -ItemType File -Path $PROFILE -Force | Out-Null
+}
+```
+
+把以下命令加入 `$PROFILE`，然后重新打开 PowerShell。Windows PowerShell 和 PowerShell 7 的配置文件路径可能不同。
+
+```powershell
+weoa-cli completion powershell | Out-String | Invoke-Expression
+```
+
 ## 技术架构
 
 ```
